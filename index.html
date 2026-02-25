@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>地鼠来造句 - 精简教学版</title>
+    <style>
+        :root {
+            --primary-color: #34495e;
+            --mole-color: #000000;
+            --hole-color: #bdc3c7;
+            --bg-color: #f0f4f7;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'PingFang SC', sans-serif;
+            background: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            width: 800px;
+            height: 600px;
+            background: white;
+            border: 6px solid var(--primary-color);
+            border-radius: 20px;
+            position: relative;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+        }
+
+        /* 状态栏 */
+        #status-bar {
+            background: var(--primary-color);
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 12px 12px 0 0;
+        }
+
+        #collected-display span {
+            background: #000;
+            color: #fff;
+            padding: 4px 12px;
+            border-radius: 4px;
+            margin-left: 5px;
+            font-size: 0.9em;
+        }
+
+        /* 游戏网格 */
+        #game-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 10px;
+            padding: 40px;
+            height: 450px;
+        }
+
+        /* 洞口容器 */
+        .hole {
+            position: relative;
+            width: 140px;
+            height: 80px;
+            background: var(--hole-color);
+            border-radius: 50%; /* 椭圆洞口 */
+            margin: auto;
+            overflow: hidden; /* 关键：让地鼠缩回洞里 */
+            box-shadow: inset 0 10px 15px rgba(0,0,0,0.3);
+        }
+
+        /* 圆形地鼠 */
+        .mole {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: var(--mole-color);
+            border-radius: 50%; /* 圆形 */
+            left: 20px;
+            top: 80px; /* 初始在洞口下方 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.15s ease-out;
+            user-select: none;
+        }
+
+        /* 地鼠升起的位置 */
+        .mole.up {
+            transform: translateY(-85px); /* 冒出一大部分 */
+        }
+
+        /* 遮罩界面 */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.98);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 14px;
+        }
+
+        .btn {
+            padding: 15px 45px;
+            font-size: 1.4em;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn:hover { transform: scale(1.05); background: #2c3e50; }
+
+        .final-tag {
+            background: #000;
+            color: #fff;
+            padding: 10px 25px;
+            margin: 10px;
+            border-radius: 5px;
+            font-size: 1.5em;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="status-bar">
+        <strong>地鼠来造句</strong>
+        <div id="collected-display">
+            已选：<span id="c1">?</span><span id="c2">?</span><span id="c3">?</span>
+        </div>
+    </div>
+
+    <div id="game-grid">
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+        <h1 style="color:var(--primary-color)">地鼠来造句</h1>
+        <p>快速点击黑色地鼠，集齐3个词语！</p>
+        <button class="btn" onclick="startGame()">开始游戏</button>
+    </div>
+
+    <div id="end-overlay" class="overlay" style="display:none">
+        <h2>🎉 词语集齐了！</h2>
+        <p>你所要造句的三个词语是：</p>
+        <div id="result-tags"></div>
+        <button class="btn" style="margin-top:30px" onclick="restartGame()">重新开始</button>
+    </div>
+</div>
+
+<script>
+    const dictionary = ["友谊", "探索", "星辰", "帆船", "温暖", "欢笑", "笔尖", "稻谷", "书画", "远方", "勇敢", "跳动", "梦想", "露珠", "晨光"];
+    let collected = [];
+    let isPlaying = false;
+    let currentTimer;
+
+    const moles = document.querySelectorAll('.mole');
+    const displaySpans = [document.getElementById('c1'), document.getElementById('c2'), document.getElementById('c3')];
+
+    function startGame() {
+        document.getElementById('start-overlay').style.display = 'none';
+        isPlaying = true;
+        peek();
+    }
+
+    function peek() {
+        if (!isPlaying) return;
+
+        // 随机选洞
+        const idx = Math.floor(Math.random() * moles.length);
+        const mole = moles[idx];
+        
+        // 设置词语并弹出
+        mole.innerText = dictionary[Math.floor(Math.random() * dictionary.length)];
+        mole.classList.add('up');
+
+        // 难度设置：停留时间快（600ms - 1000ms）
+        const stayTime = Math.random() * 400 + 600;
+
+        currentTimer = setTimeout(() => {
+            mole.classList.remove('up');
+            if (isPlaying) {
+                // 间隔时间快（200ms）
+                setTimeout(peek, 200);
+            }
+        }, stayTime);
+
+        mole.onclick = () => {
+            if (!mole.classList.contains('up')) return;
+            
+            const word = mole.innerText;
+            if (!collected.includes(word)) {
+                collected.push(word);
+                updateDisplay();
+                
+                mole.classList.remove('up');
+                clearTimeout(currentTimer);
+
+                if (collected.length >= 3) {
+                    showEnd();
+                } else {
+                    setTimeout(peek, 200);
+                }
+            }
+        };
+    }
+
+    function updateDisplay() {
+        collected.forEach((w, i) => {
+            if(i < 3) displaySpans[i].innerText = w;
+        });
+    }
+
+    function showEnd() {
+        isPlaying = false;
+        document.getElementById('end-overlay').style.display = 'flex';
+        document.getElementById('result-tags').innerHTML = 
+            collected.map(w => `<span class="final-tag">${w}</span>`).join('');
+    }
+
+    function restartGame() {
+        collected = [];
+        displaySpans.forEach(s => s.innerText = "?");
+        document.getElementById('end-overlay').style.display = 'none';
+        document.getElementById('start-overlay').style.display = 'flex';
+        moles.forEach(m => m.classList.remove('up'));
+    }
+</script>
+
+</body>
+</html>
